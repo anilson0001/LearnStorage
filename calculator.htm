@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: #1a1a2e;
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+    .calculator {
+      background: #16213e;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      width: 320px;
+    }
+
+    .display {
+      background: #0f3460;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      text-align: right;
+    }
+
+    .display .expression {
+      color: #a0a8c0;
+      font-size: 14px;
+      min-height: 20px;
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+
+    .display .result {
+      color: #e0e0e0;
+      font-size: 36px;
+      font-weight: 300;
+      word-break: break-all;
+    }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    button {
+      padding: 18px;
+      border: none;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+
+    button:active { transform: scale(0.94); opacity: 0.85; }
+
+    .btn-number  { background: #1a2e50; color: #e0e0e0; }
+    .btn-op      { background: #e94560; color: #fff; }
+    .btn-equal   { background: #0f3460; color: #e0e0e0; grid-column: span 2; }
+    .btn-clear   { background: #533483; color: #fff; grid-column: span 2; }
+    .btn-special { background: #0d2137; color: #a0c0ff; }
+  </style>
+</head>
+<body>
+<div class="calculator">
+  <div class="display">
+    <div class="expression" id="expression"></div>
+    <div class="result" id="result">0</div>
+  </div>
+  <div class="buttons">
+    <!-- Row 1 -->
+    <button class="btn-clear"    onclick="clearAll()">AC</button>
+    <button class="btn-special"  onclick="toggleSign()">+/-</button>
+    <button class="btn-op"       onclick="inputOp('%')">%</button>
+    <!-- Row 2 -->
+    <button class="btn-number"   onclick="inputDigit('7')">7</button>
+    <button class="btn-number"   onclick="inputDigit('8')">8</button>
+    <button class="btn-number"   onclick="inputDigit('9')">9</button>
+    <button class="btn-op"       onclick="inputOp('/')">÷</button>
+    <!-- Row 3 -->
+    <button class="btn-number"   onclick="inputDigit('4')">4</button>
+    <button class="btn-number"   onclick="inputDigit('5')">5</button>
+    <button class="btn-number"   onclick="inputDigit('6')">6</button>
+    <button class="btn-op"       onclick="inputOp('*')">×</button>
+    <!-- Row 4 -->
+    <button class="btn-number"   onclick="inputDigit('1')">1</button>
+    <button class="btn-number"   onclick="inputDigit('2')">2</button>
+    <button class="btn-number"   onclick="inputDigit('3')">3</button>
+    <button class="btn-op"       onclick="inputOp('-')">−</button>
+    <!-- Row 5 -->
+    <button class="btn-number"   onclick="inputDigit('0')" style="grid-column:span 2">0</button>
+    <button class="btn-number"   onclick="inputDot()">.</button>
+    <button class="btn-op"       onclick="inputOp('+')">+</button>
+    <!-- Row 6 -->
+    <button class="btn-equal"    onclick="calculate()">=</button>
+    <button class="btn-special"  onclick="backspace()">⌫</button>
+    <button class="btn-special"  onclick="inputDigit('00')">00</button>
+  </div>
+</div>
+
+<script>
+  // Core calculator functions (mirrors calculator.js logic)
+  function add(a, b)      { return a + b; }
+  function subtract(a, b) { return a - b; }
+  function multiply(a, b) { return a * b; }
+  function divide(a, b) {
+    if (b === 0) throw new Error("Division by zero");
+    return a / b;
+  }
+
+  let currentInput = '0';
+  let operator     = null;
+  let prevValue    = null;
+  let justCalc     = false;
+
+  const resultEl     = document.getElementById('result');
+  const expressionEl = document.getElementById('expression');
+
+  function updateDisplay(val) {
+    resultEl.textContent = val;
+  }
+
+  function inputDigit(d) {
+    if (justCalc) { currentInput = d; justCalc = false; }
+    else currentInput = (currentInput === '0' && d !== '00') ? d : currentInput + d;
+    updateDisplay(currentInput);
+  }
+
+  function inputDot() {
+    if (justCalc) { currentInput = '0.'; justCalc = false; }
+    else if (!currentInput.includes('.')) currentInput += '.';
+    updateDisplay(currentInput);
+  }
+
+  function inputOp(op) {
+    if (operator && !justCalc) calculate(true);
+    prevValue    = parseFloat(currentInput);
+    operator     = op;
+    justCalc     = false;
+    expressionEl.textContent = prevValue + ' ' + opSymbol(op);
+    currentInput = '0';
+  }
+
+  function opSymbol(op) {
+    return { '+': '+', '-': '−', '*': '×', '/': '÷', '%': '%' }[op] || op;
+  }
+
+  function calculate(chaining = false) {
+    if (operator === null || prevValue === null) return;
+    const b = parseFloat(currentInput);
+    let res;
+    try {
+      if      (operator === '+') res = add(prevValue, b);
+      else if (operator === '-') res = subtract(prevValue, b);
+      else if (operator === '*') res = multiply(prevValue, b);
+      else if (operator === '/') res = divide(prevValue, b);
+      else if (operator === '%') res = prevValue % b;
+    } catch (e) {
+      updateDisplay('Error');
+      expressionEl.textContent = e.message;
+      operator = null; prevValue = null; currentInput = '0';
+      return;
+    }
+
+    if (!chaining) {
+      expressionEl.textContent = prevValue + ' ' + opSymbol(operator) + ' ' + b + ' =';
+      operator = null;
+    }
+    res = parseFloat(res.toPrecision(12));
+    currentInput = String(res);
+    prevValue    = res;
+    justCalc     = !chaining;
+    updateDisplay(currentInput);
+  }
+
+  function clearAll() {
+    currentInput = '0'; operator = null; prevValue = null; justCalc = false;
+    expressionEl.textContent = '';
+    updateDisplay('0');
+  }
+
+  function toggleSign() {
+    currentInput = String(parseFloat(currentInput) * -1);
+    updateDisplay(currentInput);
+  }
+
+  function backspace() {
+    if (currentInput.length > 1) currentInput = currentInput.slice(0, -1);
+    else currentInput = '0';
+    updateDisplay(currentInput);
+  }
+
+  // Keyboard support
+  document.addEventListener('keydown', e => {
+    if (e.key >= '0' && e.key <= '9') inputDigit(e.key);
+    else if (e.key === '.')  inputDot();
+    else if (e.key === '+')  inputOp('+');
+    else if (e.key === '-')  inputOp('-');
+    else if (e.key === '*')  inputOp('*');
+    else if (e.key === '/')  { e.preventDefault(); inputOp('/'); }
+    else if (e.key === '%')  inputOp('%');
+    else if (e.key === 'Enter' || e.key === '=') calculate();
+    else if (e.key === 'Backspace') backspace();
+    else if (e.key === 'Escape')    clearAll();
+  });
+</script>
+</body>
+</html>
