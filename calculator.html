@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1a1a2e;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    .calculator {
+      background: #16213e;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+      width: 320px;
+    }
+
+    /* ── Display ── */
+    .display {
+      background: #0f3460;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      text-align: right;
+    }
+    .display .expression {
+      color: #a8b2d8;
+      font-size: 13px;
+      min-height: 18px;
+      margin-bottom: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .display .value {
+      color: #e2e8f0;
+      font-size: 36px;
+      font-weight: 300;
+      letter-spacing: 1px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .display.error .value { color: #fc8181; font-size: 22px; }
+
+    /* ── Workflow diagram strip ── */
+    .workflow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      margin-bottom: 20px;
+      font-size: 10px;
+      color: #718096;
+    }
+    .workflow .box {
+      background: #1a365d;
+      border-radius: 6px;
+      padding: 4px 8px;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .workflow .box.active {
+      background: #2b6cb0;
+      color: #bee3f8;
+    }
+    .workflow .arrow { color: #4a5568; }
+
+    /* ── Buttons ── */
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    button {
+      padding: 18px 0;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.08s, filter 0.08s;
+    }
+    button:active { transform: scale(0.93); filter: brightness(1.15); }
+
+    .btn-number  { background: #2d3748; color: #e2e8f0; }
+    .btn-op      { background: #2b6cb0; color: #bee3f8; }
+    .btn-equals  { background: #e53e3e; color: #fff;    }
+    .btn-clear   { background: #744210; color: #fefcbf; }
+    .btn-special { background: #2d3748; color: #a0aec0; font-size: 13px; }
+
+    .span-two { grid-column: span 2; }
+
+    /* ── History ── */
+    .history-toggle {
+      margin-top: 18px;
+      width: 100%;
+      padding: 8px;
+      background: none;
+      border: 1px solid #2d3748;
+      border-radius: 8px;
+      color: #718096;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .history-toggle:active { transform: none; filter: none; }
+
+    .history {
+      margin-top: 10px;
+      max-height: 130px;
+      overflow-y: auto;
+      display: none;
+    }
+    .history.open { display: block; }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 8px;
+      color: #a0aec0;
+      font-size: 12px;
+      border-bottom: 1px solid #2d3748;
+    }
+    .history-item .hist-expr { color: #718096; }
+    .history-item .hist-result { color: #68d391; }
+
+    /* scrollbar */
+    .history::-webkit-scrollbar { width: 4px; }
+    .history::-webkit-scrollbar-track { background: transparent; }
+    .history::-webkit-scrollbar-thumb { background: #2d3748; border-radius: 2px; }
+  </style>
+</head>
+<body>
+<div class="calculator">
+
+  <!-- Workflow strip -->
+  <div class="workflow" id="workflow">
+    <div class="box" id="wf-input">Input</div>
+    <span class="arrow">›</span>
+    <div class="box" id="wf-op">Operation</div>
+    <span class="arrow">›</span>
+    <div class="box" id="wf-calc">Calculate</div>
+    <span class="arrow">›</span>
+    <div class="box" id="wf-result">Result</div>
+  </div>
+
+  <!-- Display -->
+  <div class="display" id="display">
+    <div class="expression" id="expression"></div>
+    <div class="value" id="value">0</div>
+  </div>
+
+  <!-- Buttons -->
+  <div class="buttons">
+    <button class="btn-clear"   onclick="clearAll()">AC</button>
+    <button class="btn-special" onclick="toggleSign()">+/−</button>
+    <button class="btn-special" onclick="percent()">%</button>
+    <button class="btn-op"      onclick="setOp('÷')">÷</button>
+
+    <button class="btn-number"  onclick="input('7')">7</button>
+    <button class="btn-number"  onclick="input('8')">8</button>
+    <button class="btn-number"  onclick="input('9')">9</button>
+    <button class="btn-op"      onclick="setOp('×')">×</button>
+
+    <button class="btn-number"  onclick="input('4')">4</button>
+    <button class="btn-number"  onclick="input('5')">5</button>
+    <button class="btn-number"  onclick="input('6')">6</button>
+    <button class="btn-op"      onclick="setOp('−')">−</button>
+
+    <button class="btn-number"  onclick="input('1')">1</button>
+    <button class="btn-number"  onclick="input('2')">2</button>
+    <button class="btn-number"  onclick="input('3')">3</button>
+    <button class="btn-op"      onclick="setOp('+')">+</button>
+
+    <button class="btn-number span-two" onclick="input('0')">0</button>
+    <button class="btn-number"  onclick="inputDot()">.</button>
+    <button class="btn-equals"  onclick="calculate()">=</button>
+  </div>
+
+  <button class="history-toggle" onclick="toggleHistory()">▸ History</button>
+  <div class="history" id="history"></div>
+</div>
+
+<script>
+  // ── calculator.js logic (mirrored inline so the HTML is self-contained) ──
+  function add(a, b)      { return a + b; }
+  function subtract(a, b) { return a - b; }
+  function multiply(a, b) { return a * b; }
+  function divide(a, b) {
+    if (b === 0) throw new Error("Division by zero");
+    return a / b;
+  }
+
+  // ── State ──
+  let firstOperand  = null;
+  let operator      = null;
+  let currentInput  = '0';
+  let justEvaluated = false;
+
+  const displayEl    = document.getElementById('display');
+  const valueEl      = document.getElementById('value');
+  const expressionEl = document.getElementById('expression');
+  const historyEl    = document.getElementById('history');
+
+  const wfNodes = {
+    input:  document.getElementById('wf-input'),
+    op:     document.getElementById('wf-op'),
+    calc:   document.getElementById('wf-calc'),
+    result: document.getElementById('wf-result'),
+  };
+
+  function highlightWorkflow(step) {
+    Object.values(wfNodes).forEach(n => n.classList.remove('active'));
+    if (step) wfNodes[step].classList.add('active');
+  }
+
+  function updateDisplay(val) {
+    valueEl.textContent = val;
+  }
+
+  function input(digit) {
+    displayEl.classList.remove('error');
+    if (justEvaluated) { currentInput = digit; justEvaluated = false; }
+    else currentInput = (currentInput === '0') ? digit : currentInput + digit;
+    updateDisplay(currentInput);
+    highlightWorkflow('input');
+  }
+
+  function inputDot() {
+    if (justEvaluated) { currentInput = '0.'; justEvaluated = false; }
+    else if (!currentInput.includes('.')) currentInput += '.';
+    updateDisplay(currentInput);
+    highlightWorkflow('input');
+  }
+
+  function setOp(op) {
+    displayEl.classList.remove('error');
+    if (firstOperand !== null && !justEvaluated) evaluate(false);
+    firstOperand  = parseFloat(currentInput);
+    operator      = op;
+    justEvaluated = false;
+    expressionEl.textContent = `${firstOperand} ${op}`;
+    highlightWorkflow('op');
+  }
+
+  function evaluate(final = true) {
+    if (operator === null || firstOperand === null) return;
+    const second = parseFloat(currentInput);
+    let result;
+    try {
+      if      (operator === '+') result = add(firstOperand, second);
+      else if (operator === '−') result = subtract(firstOperand, second);
+      else if (operator === '×') result = multiply(firstOperand, second);
+      else if (operator === '÷') result = divide(firstOperand, second);
+    } catch (e) {
+      expressionEl.textContent = `${firstOperand} ${operator} ${second} =`;
+      displayEl.classList.add('error');
+      updateDisplay(e.message);
+      highlightWorkflow('result');
+      operator = null; firstOperand = null;
+      return;
+    }
+
+    // Trim floating-point noise
+    result = parseFloat(result.toPrecision(12));
+
+    if (final) {
+      const expr = `${firstOperand} ${operator} ${second} =`;
+      expressionEl.textContent = expr;
+      addHistory(expr, result);
+      highlightWorkflow('result');
+      firstOperand = null;
+      operator     = null;
+    }
+
+    currentInput  = String(result);
+    justEvaluated = final;
+    updateDisplay(result);
+    if (!final) highlightWorkflow('calc');
+  }
+
+  function calculate() { evaluate(true); }
+
+  function clearAll() {
+    firstOperand  = null;
+    operator      = null;
+    currentInput  = '0';
+    justEvaluated = false;
+    expressionEl.textContent = '';
+    displayEl.classList.remove('error');
+    updateDisplay('0');
+    highlightWorkflow(null);
+  }
+
+  function toggleSign() {
+    currentInput = String(parseFloat(currentInput) * -1);
+    updateDisplay(currentInput);
+  }
+
+  function percent() {
+    currentInput = String(parseFloat(currentInput) / 100);
+    updateDisplay(currentInput);
+  }
+
+  // ── History ──
+  const histLog = [];
+  function addHistory(expr, result) {
+    histLog.unshift({ expr, result });
+    renderHistory();
+  }
+  function renderHistory() {
+    historyEl.innerHTML = histLog.map(h =>
+      `<div class="history-item">
+        <span class="hist-expr">${h.expr}</span>
+        <span class="hist-result">${h.result}</span>
+      </div>`
+    ).join('');
+  }
+  function toggleHistory() {
+    historyEl.classList.toggle('open');
+    document.querySelector('.history-toggle').textContent =
+      historyEl.classList.contains('open') ? '▾ History' : '▸ History';
+  }
+
+  // ── Keyboard support ──
+  document.addEventListener('keydown', e => {
+    if (e.key >= '0' && e.key <= '9') input(e.key);
+    else if (e.key === '.')  inputDot();
+    else if (e.key === '+')  setOp('+');
+    else if (e.key === '-')  setOp('−');
+    else if (e.key === '*')  setOp('×');
+    else if (e.key === '/')  { e.preventDefault(); setOp('÷'); }
+    else if (e.key === 'Enter' || e.key === '=') calculate();
+    else if (e.key === 'Escape') clearAll();
+    else if (e.key === 'Backspace') {
+      currentInput = currentInput.length > 1 ? currentInput.slice(0,-1) : '0';
+      updateDisplay(currentInput);
+    }
+  });
+</script>
+</body>
+</html>
